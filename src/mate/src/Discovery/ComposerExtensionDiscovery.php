@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
  *     "ai-mate": {
  *       "scan-dirs": ["src"],
  *       "includes": ["config/config.php"],
- *       "instructions": "INSTRUCTIONS.md"
+ *       "skills": ["skills"]
  *     }
  *   }
  * }
@@ -373,7 +373,7 @@ final class ComposerExtensionDiscovery
     }
 
     /**
-     * Extract instructions path from package extra config.
+     * Extract the deprecated instructions path from package extra config.
      *
      * Uses "instructions" from extra.ai-mate config, e.g.:
      * "extra": { "ai-mate": { "instructions": "INSTRUCTIONS.md" } }

@@ -4,6 +4,7 @@ CHANGELOG
 1.0
 ---
 
+ * Stop generating `mate/AGENT_INSTRUCTIONS.md` and drop the pointer to it from the managed `AGENTS.md` block, the guidance of the `INSTRUCTIONS.md` files now lives in the skills. The `extra.ai-mate.instructions` key is deprecated and ignored, and `Agent\AgentInstructionsAggregator` is removed
  * Change the installed skills to carry `mate.invocation`: shipped skills write `##MATE_INVOCATION##` where a command is typed, and `skills:install` replaces it, and a bare `vendor/bin/mate` from third-party skills, in the installed copy. Changing `mate.invocation` rebuilds the skills
  * Change `discover --composer` to report a failure as a warning and exit successfully, so it no longer fails `composer install` and `composer update`
  * Add `tools:call-batch` command: executes several tools and resource reads in one call from a `--json` array of `{"tool": "...", "params": {...}}` or `{"resource": "<uri>"}` objects. Calls run sequentially and one failing call does not abort the others. It is listed in `tools:list` and in the instructions `discover` writes into `AGENTS.md`
