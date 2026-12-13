@@ -12,6 +12,7 @@
 namespace Symfony\AI\Mate\Skill;
 
 use Psr\Log\LoggerInterface;
+use Symfony\AI\Mate\Exception\RuntimeException;
 use Symfony\AI\Mate\Skill\Model\DiscoveredSkill;
 use Symfony\AI\Mate\Skill\Model\SkillInstallResult;
 use Symfony\Component\Filesystem\Filesystem;
@@ -459,9 +460,7 @@ final class SkillInstaller
             $path = $file->getPathname();
             $content = @file_get_contents($path);
             if (false === $content) {
-                $this->logger->warning('Could not read skill file to materialize the invocation', ['path' => $path]);
-
-                continue;
+                throw new RuntimeException(\sprintf('Could not read skill file "%s" to materialize the invocation.', $path));
             }
 
             $rewritten = preg_replace_callback(
@@ -471,17 +470,11 @@ final class SkillInstaller
             );
 
             if (null === $rewritten) {
-                $this->logger->warning('Could not materialize the invocation into a skill file', ['path' => $path]);
-
-                continue;
+                throw new RuntimeException(\sprintf('Could not materialize the invocation into skill file "%s".', $path));
             }
 
-            if ($rewritten === $content) {
-                continue;
-            }
-
-            if (false === @file_put_contents($path, $rewritten)) {
-                $this->logger->warning('Could not write skill file while materializing the invocation', ['path' => $path]);
+            if ($rewritten !== $content) {
+                $this->filesystem->dumpFile($path, $rewritten);
             }
         }
     }
