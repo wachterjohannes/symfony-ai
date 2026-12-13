@@ -43,9 +43,9 @@ final class SkillInstaller
     public const CLAUDE_SKILLS_DIR = '.claude/skills';
     public const OVERRIDE_SKILLS_DIR = 'mate/skills';
 
-    public const INVOCATION_PLACEHOLDER = '##MATE_INVOCATION##';
+    private const INVOCATION_PLACEHOLDER = '##MATE_INVOCATION##';
 
-    public const BARE_BINARY = 'vendor/bin/mate';
+    private const BARE_BINARY = 'vendor/bin/mate';
 
     /**
      * User-owned intent of skills whose declaring package changed within the current run, keyed by
@@ -112,6 +112,7 @@ final class SkillInstaller
                     'source' => $skill->source,
                     'source_hash' => null,
                     'hash' => null,
+                    'invocation' => null,
                     'targets' => [],
                 ]);
                 $states[$skill->installedName] = 'disabled';
@@ -332,7 +333,7 @@ final class SkillInstaller
      * @param SkillState $previous
      *
      * @return array{
-     *     facts: array{state: 'managed'|'override', source: string, source_hash: string|null, hash: string|null, targets: list<string>},
+     *     facts: array{state: 'managed'|'override', source: string, source_hash: string|null, hash: string|null, invocation: string, targets: list<string>},
      *     notice: string|null,
      *     changed: bool,
      * }
