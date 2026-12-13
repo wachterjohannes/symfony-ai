@@ -42,6 +42,10 @@ final class SkillInstaller
     public const CLAUDE_SKILLS_DIR = '.claude/skills';
     public const OVERRIDE_SKILLS_DIR = 'mate/skills';
 
+    public const INVOCATION_PLACEHOLDER = '##MATE_INVOCATION##';
+
+    public const BARE_BINARY = 'vendor/bin/mate';
+
     /**
      * User-owned intent of skills whose declaring package changed within the current run, keyed by
      * skill name, so it can be carried onto the entry the new package gets.
@@ -58,6 +62,7 @@ final class SkillInstaller
         private LinkerInterface $linker,
         private Filesystem $filesystem,
         private LoggerInterface $logger,
+        private string $invocation = self::BARE_BINARY,
     ) {
     }
 
@@ -343,6 +348,7 @@ final class SkillInstaller
             'state' => $override ? 'override' : 'managed',
             'source' => $source,
             'source_hash' => $sourceHash,
+            'invocation' => $this->invocation,
             'targets' => [
                 self::AGENTS_SKILLS_DIR.'/'.$skill->installedName,
                 self::CLAUDE_SKILLS_DIR.'/'.$skill->installedName,
@@ -364,6 +370,7 @@ final class SkillInstaller
         $this->filesystem->remove($agentsTarget);
         $this->copyDirectory($sourceDir, $agentsTarget);
         $this->rewriteSkillName($agentsTarget.'/SKILL.md', $skill->installedName);
+        $this->rewriteInvocation($agentsTarget);
 
         $notice = null;
         if (!$this->linkMirror($claudeTarget, $skill->installedName, $agentsTarget)) {
@@ -381,6 +388,11 @@ final class SkillInstaller
     private function isUpToDate(array $previous, ?string $sourceHash, string $agentsTarget, string $installedName): bool
     {
         if (null === $sourceHash || ($previous['source_hash'] ?? null) !== $sourceHash) {
+            return false;
+        }
+
+        // Neither hash changes when only `mate.invocation` does.
+        if (($previous['invocation'] ?? null) !== $this->invocation) {
             return false;
         }
 
@@ -427,6 +439,53 @@ final class SkillInstaller
         }
 
         return $anyRemoved;
+    }
+
+    private function rewriteInvocation(string $skillDir): void
+    {
+        if (!is_dir($skillDir)) {
+            return;
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($skillDir, \FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $file) {
+            if (!$file instanceof \SplFileInfo || !$file->isFile()) {
+                continue;
+            }
+
+            $path = $file->getPathname();
+            $content = @file_get_contents($path);
+            if (false === $content) {
+                $this->logger->warning('Could not read skill file to materialize the invocation', ['path' => $path]);
+
+                continue;
+            }
+
+            // One pass, so the replaced placeholder is not replaced again. The bare binary only
+            // counts at the start of a command: "ddev exec vendor/bin/mate" is already a wrapper.
+            $rewritten = preg_replace_callback(
+                '/'.preg_quote(self::INVOCATION_PLACEHOLDER, '/').'|(^[ \t]*(?:\$ )?|[`\'"(]|(?:&&|\|\||[;|])[ \t]*)'.preg_quote(self::BARE_BINARY, '/').'(?![\w.\/-])/m',
+                fn (array $match): string => ($match[1] ?? '').$this->invocation,
+                $content,
+            );
+
+            if (null === $rewritten) {
+                $this->logger->warning('Could not materialize the invocation into a skill file', ['path' => $path]);
+
+                continue;
+            }
+
+            if ($rewritten === $content) {
+                continue;
+            }
+
+            if (false === @file_put_contents($path, $rewritten)) {
+                $this->logger->warning('Could not write skill file while materializing the invocation', ['path' => $path]);
+            }
+        }
     }
 
     private function rewriteSkillName(string $skillFile, string $installedName): void
