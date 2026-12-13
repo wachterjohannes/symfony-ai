@@ -366,6 +366,41 @@ final class SkillInstallerTest extends TestCase
         $this->assertStringContainsString('$ ddev exec vendor/bin/mate tools:list && ddev exec vendor/bin/mate tools:call x', $installed);
     }
 
+    public function testLeavesPathsAndScriptsAlone()
+    {
+        $body = <<<'MD'
+The binary lives at `vendor/bin/mate`.
+
+["vendor/bin/mate", "tools:list"]
+MATE="vendor/bin/mate"
+[ -x "vendor/bin/mate" ]
+ddev exec bash -c "vendor/bin/mate tools:list"
+ddev exec \
+  vendor/bin/mate tools:list
+MD;
+        $this->writeSourceSkill('demo', $body);
+        $script = $this->sourceSkillDir('demo').'/scripts/run.sh';
+        mkdir(\dirname($script));
+        file_put_contents($script, "vendor/bin/mate tools:list\n");
+
+        $this->installer(null, 'ddev exec vendor/bin/mate')->install($this->discover());
+
+        $installedDir = $this->rootDir.'/.agents/skills/mate-demo';
+        $this->assertStringContainsString($body, (string) file_get_contents($installedDir.'/SKILL.md'));
+        $this->assertSame("vendor/bin/mate tools:list\n", file_get_contents($installedDir.'/scripts/run.sh'));
+    }
+
+    public function testReplacesThePlaceholderInScripts()
+    {
+        $this->writeSourceSkill('demo', 'See the script.');
+        $script = $this->sourceSkillDir('demo').'/run.sh';
+        file_put_contents($script, "##MATE_INVOCATION## tools:list\n");
+
+        $this->installer(null, 'ddev exec vendor/bin/mate')->install($this->discover());
+
+        $this->assertSame("ddev exec vendor/bin/mate tools:list\n", file_get_contents($this->rootDir.'/.agents/skills/mate-demo/run.sh'));
+    }
+
     public function testMaterializesTheInvocationIntoEveryFileOfTheSkill()
     {
         $this->writeSourceSkill('demo', 'See reference.md.');

@@ -464,10 +464,8 @@ final class SkillInstaller
                 continue;
             }
 
-            // One pass, so the replaced placeholder is not replaced again. The bare binary only
-            // counts at the start of a command: "ddev exec vendor/bin/mate" is already a wrapper.
             $rewritten = preg_replace_callback(
-                '/'.preg_quote(self::INVOCATION_PLACEHOLDER, '/').'|(^[ \t]*(?:\$ )?|[`\'"(]|(?:&&|\|\||[;|])[ \t]*)'.preg_quote(self::BARE_BINARY, '/').'(?![\w.\/-])/m',
+                $this->invocationPattern('md' === strtolower($file->getExtension())),
                 fn (array $match): string => ($match[1] ?? '').$this->invocation,
                 $content,
             );
@@ -486,6 +484,22 @@ final class SkillInstaller
                 $this->logger->warning('Could not write skill file while materializing the invocation', ['path' => $path]);
             }
         }
+    }
+
+    /**
+     * One pass, so a replaced placeholder is not replaced again. The bare binary is only a command
+     * in Markdown, at the start of a line or after a shell operator, with a subcommand and not as
+     * the continuation of a wrapper on the previous line.
+     */
+    private function invocationPattern(bool $withBareBinary): string
+    {
+        $pattern = preg_quote(self::INVOCATION_PLACEHOLDER, '/');
+
+        if ($withBareBinary) {
+            $pattern .= '|((?<!\\\\\n)^[ \t]*(?:\$ )?|[`(]|(?:&&|\|\||[;|])[ \t]*)'.preg_quote(self::BARE_BINARY, '/').'(?=[ \t]+[a-z])';
+        }
+
+        return '/'.$pattern.'/m';
     }
 
     private function rewriteSkillName(string $skillFile, string $installedName): void
